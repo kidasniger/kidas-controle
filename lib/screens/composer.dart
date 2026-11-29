@@ -854,17 +854,46 @@ class _ComposerScreenState extends State<ComposerScreen> {
     final mot = TextEditingController(text: PublishDraft.autoKeyword);
     final rep = TextEditingController(text: PublishDraft.autoMessage);
     var actif = PublishDraft.autoReply;
-    showModalBottomSheet<void>(context: context, isScrollControlled: true, backgroundColor: c.card,
-      builder: (ctx) => StatefulBuilder(builder: (ctx, setF) => SafeArea(child: Padding(
-        padding: EdgeInsets.fromLTRB(16,16,16,16+MediaQuery.of(ctx).viewInsets.bottom),
-        child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min,crossAxisAlignment: CrossAxisAlignment.stretch,children:[
-          Text('Réponse ciblée pour cette publication',style:T.title(c)),
-          const SizedBox(height:8), Text('Quand une personne commente le mot choisi, le bot envoie cette réponse puis laisse GLM poursuivre la conversation.',style:T.caption(c)),
-          KSwitchRow('Activer pour ce post',desc:'La règle sera liée au post après publication.',value:actif,job:(v) async=>setF(()=>actif=v)),
-          const SizedBox(height:12), TextField(controller:mot,decoration:const InputDecoration(labelText:'Mot déclencheur',hintText:'GUIDE')),
-          const SizedBox(height:10), TextField(controller:rep,minLines:2,maxLines:5,decoration:const InputDecoration(labelText:'Réponse prédéfinie')),
-          const SizedBox(height:12), ActionBtn('Enregistrer',height:44,job:() async {if(actif&&(mot.text.trim().isEmpty||rep.text.trim().isEmpty)){kToast(context,'Le mot et la réponse sont obligatoires.',bad:true);return;} PublishDraft.autoReply=actif;PublishDraft.autoKeyword=mot.text.trim();PublishDraft.autoMessage=rep.text.trim();Navigator.pop(ctx);if(mounted)setState((){});}),
-        ]))),));
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: c.card,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setF) => SafeArea(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.of(ctx).viewInsets.bottom),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text('Réponse ciblée pour cette publication', style: T.title(c)),
+                  const SizedBox(height: 8),
+                  Text('Quand une personne commente le mot choisi, le bot envoie cette réponse puis laisse GLM poursuivre la conversation.', style: T.caption(c)),
+                  KSwitchRow('Activer pour ce post', desc: 'La règle sera liée au post après publication.', value: actif, job: (v) async => setF(() => actif = v)),
+                  const SizedBox(height: 12),
+                  TextField(controller: mot, decoration: const InputDecoration(labelText: 'Mot déclencheur', hintText: 'GUIDE')),
+                  const SizedBox(height: 10),
+                  TextField(controller: rep, minLines: 2, maxLines: 5, decoration: const InputDecoration(labelText: 'Réponse prédéfinie')),
+                  const SizedBox(height: 12),
+                  ActionBtn('Enregistrer', height: 44, job: () async {
+                    if (actif && (mot.text.trim().isEmpty || rep.text.trim().isEmpty)) {
+                      kToast(context, 'Le mot et la réponse sont obligatoires.', bad: true);
+                      return;
+                    }
+                    PublishDraft.autoReply = actif;
+                    PublishDraft.autoKeyword = mot.text.trim();
+                    PublishDraft.autoMessage = rep.text.trim();
+                    Navigator.pop(ctx);
+                    if (mounted) setState(() {});
+                  }),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _options(Palette c) {
