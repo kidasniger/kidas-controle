@@ -27,6 +27,12 @@ jobs:
           channel: stable
       - name: Générer le support Windows
         run: flutter create --platforms=windows --project-name kidas_controle .
+      - name: Préparer les polices requises
+        run: |
+          New-Item -ItemType Directory -Force assets/fonts | Out-Null
+          Invoke-WebRequest -Uri 'https://github.com/google/fonts/raw/main/ofl/archivo/Archivo%5Bwdth%2Cwght%5D.ttf' -OutFile assets/fonts/Archivo.ttf
+          Invoke-WebRequest -Uri 'https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz%2Cwght%5D.ttf' -OutFile assets/fonts/Inter.ttf
+          if (!(Test-Path assets/fonts/Archivo.ttf) -or !(Test-Path assets/fonts/Inter.ttf)) { throw 'Polices manquantes' }
       - name: Dépendances
         run: flutter pub get
       - name: Analyse
