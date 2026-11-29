@@ -27,6 +27,14 @@ jobs:
           channel: stable
       - name: Générer le support Windows
         run: flutter create --platforms=windows --project-name kidas_controle .
+      - name: Définir la macro C++ pour local_auth_windows
+        run: |
+          $cmake = 'windows/CMakeLists.txt'
+          $content = Get-Content $cmake -Raw
+          if ($content -notmatch '_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS') {
+            $content = $content.Replace('project(kidas_controle LANGUAGES CXX)', 'project(kidas_controle LANGUAGES CXX)' + [Environment]::NewLine + 'add_definitions(-D_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS)')
+            Set-Content -Path $cmake -Value $content -Encoding utf8
+          }
       - name: Préparer les polices requises
         run: |
           New-Item -ItemType Directory -Force assets/fonts | Out-Null
