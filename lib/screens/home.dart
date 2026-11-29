@@ -11,7 +11,8 @@ import '../ui/shell.dart' show Bus, SubPage;
 import '../widgets/post_card.dart';
 import 'boite.dart';
 import 'composer.dart';
-import 'moderation.dart';\nimport 'programmations_meta.dart';
+import 'moderation.dart';
+import 'programmations_meta.dart';
 
 /// Accueil « façon page Facebook », comme sur la maquette : l'identité de
 /// la Page est dans la barre du haut, les chiffres en une carte, la barre
