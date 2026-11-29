@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../core/api.dart';
 import '../core/palette.dart';
-import '../ui/common.dart';
+
 
 class ProgrammationsMetaScreen extends StatefulWidget {
   const ProgrammationsMetaScreen({super.key});
@@ -17,7 +17,7 @@ class _ProgrammationsMetaScreenState extends State<ProgrammationsMetaScreen>{
     Text('Synchronisation en lecture seule. Aucun contrôle de publication ou suppression.',style:T.caption(c)),
     if(cache?['updated']!=null)Padding(padding:const EdgeInsets.only(top:8),child:Text('Dernière synchronisation : ${date(cache!['updated'].toString())}',style:T.caption(c))),
     if(busy)const Padding(padding:EdgeInsets.all(20),child:Center(child:CircularProgressIndicator())),
-    if(error.isNotEmpty)Padding(padding:const EdgeInsets.only(top:12),child:ErrBox(error)),
+    if(error.isNotEmpty)Padding(padding:const EdgeInsets.only(top:12),child:Text(error)),
     if(!busy&&posts.isEmpty)Padding(padding:const EdgeInsets.all(24),child:Text('Aucune programmation Meta trouvée.',style:T.body(c))),
     for(final raw in posts)if(raw is Map<String,dynamic>)_card(c,raw),
   ]));}
