@@ -28,6 +28,9 @@ class _BotRulesScreenState extends State<BotRulesScreen> {
   bool _reglesBusy = true;
   final List<String> _errs = [];
   bool _busy = true;
+  List<Map<String, dynamic>> _autoPosts = [];
+  List<Map<String, dynamic>> _autoRules = [];
+  bool _autoBusy = false;
 
   /* santé du bot : rapport écrit par glm_boucle dans son dépôt (bot/sante.json) */
   Map<String, dynamic>? _sante;
@@ -95,6 +98,7 @@ class _BotRulesScreenState extends State<BotRulesScreen> {
     super.initState();
     _load();
     _loadRegles();
+    _loadAutoPublications();
   }
 
   @override
@@ -255,6 +259,103 @@ class _BotRulesScreenState extends State<BotRulesScreen> {
     _longueurs[i],
     'Longueur des réponses : ${_longueurLabels[i]}',
   );
+
+  Future<void> _loadAutoPublications() async {
+    setState(() => _autoBusy = true);
+    try {
+      final raw = await Api.readObj('inbox/commentaires.json');
+      final posts = asArr(asObj(raw)['posts']);
+      final list = posts.whereType<Map<String, dynamic>>().map((p) => {
+        'id': p['id']?.toString() ?? '',
+        'message': (p['message'] ?? p['story'] ?? 'Publication sans texte').toString(),
+      }).where((p) => (p['id'] as String).isNotEmpty).toList();
+      final cfg = await Api.readObj('glm/config.json');
+      final rules = asArr(asObj(cfg)['automatisations_publications'])
+          .whereType<Map<String, dynamic>>().map((e) => Map<String, dynamic>.from(e)).toList();
+      if (mounted) setState(() { _autoPosts = list; _autoRules = rules; _autoBusy = false; });
+    } catch (_) { if (mounted) setState(() => _autoBusy = false); }
+  }
+
+  Future<void> _addAutoPublication() async {
+    if (_autoPosts.isEmpty) {
+      await _loadAutoPublications();
+      if (_autoPosts.isEmpty && mounted) kToast(context, 'Aucune publication dans la boîte. Actualise la boîte Facebook.', bad: true);
+      if (_autoPosts.isEmpty) return;
+    }
+    String postId = _autoPosts.first['id'] as String;
+    final mot = TextEditingController();
+    final message = TextEditingController();
+    final form = await showDialog<bool>(context: context, builder: (ctx) {
+      return StatefulBuilder(builder: (ctx, setD) => AlertDialog(
+        title: const Text('Automatisation ciblée'),
+        content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          DropdownButtonFormField<String>(value: postId, isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Publication'),
+            items: _autoPosts.map((p) => DropdownMenuItem<String>(value: p['id'] as String,
+              child: Text((p['message'] as String).replaceAll('\n',' ').substring(0, ((p['message'] as String).length > 100) ? 100 : (p['message'] as String).length), maxLines: 2, overflow: TextOverflow.ellipsis))).toList(),
+            onChanged: (v) { if (v != null) setD(() => postId = v); }),
+          const SizedBox(height: 12),
+          TextField(controller: mot, decoration: const InputDecoration(labelText: 'Mot déclencheur (ex. GUIDE)')),
+          const SizedBox(height: 12),
+          TextField(controller: message, maxLines: 4, decoration: const InputDecoration(labelText: 'Réponse prédéfinie')),
+        ])),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, mot.text.trim().isNotEmpty && message.text.trim().isNotEmpty), child: const Text('Enregistrer'))],
+      ));
+    });
+    if (form != true || !mounted) { mot.dispose(); message.dispose(); return; }
+    final rule = {'id': DateTime.now().millisecondsSinceEpoch.toString(), 'post_id': postId,
+      'mot': mot.text.trim(), 'message': message.text.trim(), 'actif': true};
+    try {
+      await Api.updateJson('glm/config.json', false, (cur) {
+        final o = asObj(cur); final a = asArr(o['automatisations_publications']).toList();
+        a.add(rule); o['automatisations_publications'] = a; return o;
+      }, 'Automatisation ciblée ajoutée');
+      await _loadAutoPublications();
+      if (mounted) kToast(context, 'Automatisation enregistrée.');
+    } catch (e) { if (mounted) kToast(context, Api.hint(e), bad: true); }
+    mot.dispose(); message.dispose();
+  }
+
+  Future<void> _toggleAutoPublication(Map<String, dynamic> rule, bool v) async {
+    try {
+      await Api.updateJson('glm/config.json', false, (cur) {
+        final o = asObj(cur); final a = asArr(o['automatisations_publications']).map((e) {
+          final m = Map<String, dynamic>.from(asObj(e));
+          if (m['id']?.toString() == rule['id']?.toString()) m['actif'] = v;
+          return m;
+        }).toList(); o['automatisations_publications'] = a; return o;
+      }, 'Automatisation ' + (v ? 'activée' : 'désactivée'));
+      await _loadAutoPublications();
+    } catch (e) { if (mounted) kToast(context, Api.hint(e), bad: true); }
+  }
+
+  Future<void> _deleteAutoPublication(Map<String, dynamic> rule) async {
+    try {
+      await Api.updateJson('glm/config.json', false, (cur) {
+        final o = asObj(cur); final a = asArr(o['automatisations_publications']).where((e) =>
+          asObj(e)['id']?.toString() != rule['id']?.toString()).toList();
+        o['automatisations_publications'] = a; return o;
+      }, 'Automatisation ciblée supprimée');
+      await _loadAutoPublications();
+    } catch (e) { if (mounted) kToast(context, Api.hint(e), bad: true); }
+  }
+
+  Widget _autoPublicationSection(Palette c) {
+    return _foldSection(c, icon: Icons.bolt_rounded, title: 'Réponses déclenchées par publication',
+      subtitle: _autoRules.where((r) => r['actif'] != false).length.toString() + ' active(s) · indépendantes du bot général',
+      children: [
+        if (_autoBusy) const KCard(child: KSkeleton(50)),
+        if (!_autoBusy && _autoRules.isEmpty) KCard(child: Text('Configure un mot (ex. GUIDE) sur une publication précise. Le bot continuera à répondre normalement ailleurs.', style: T.body(c))),
+        for (final r in _autoRules) KCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('SI « ' + (r['mot'] ?? '').toString() + ' » · publication ciblée', style: T.strong(c)),
+          const SizedBox(height: 4), Text((r['message'] ?? '').toString(), style: T.caption(c)),
+          Row(children: [Switch.adaptive(value: r['actif'] != false, onChanged: (v) => _toggleAutoPublication(r, v)),
+            const Spacer(), IconButton(onPressed: () => _deleteAutoPublication(r), icon: const Icon(Icons.delete_outline))]),
+        ])),
+        ActionBtn('Ajouter une automatisation', icon: Icons.add_rounded, variant: KBtnVariant.ghost, job: _addAutoPublication),
+      ]);
+  }
 
   /* ---------- heures de silence (glm/config.json, clé horaires) ---------- */
 
@@ -687,6 +788,8 @@ class _BotRulesScreenState extends State<BotRulesScreen> {
               ),
             ],
           ),
+
+          _autoPublicationSection(c),
 
           if (bs != null)
             _foldSection(
