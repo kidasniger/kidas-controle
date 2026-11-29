@@ -795,54 +795,139 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final c = context.p;
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && _tab != 0) setState(() => _tab = 0);
-      },
-      child: Scaffold(
-        body: SafeArea(
-          bottom: false,
-          child: Column(
-            children: [
-              if (_tab == 0 && Api.tok.isNotEmpty) _header(c),
-              if (_tab == 0 && Api.tok.isNotEmpty) _banniereJeton(c),
-              const BandeauHorsLigne(),
-              Expanded(
-                child: AnimatedSwitcher(
-                  duration: KAnim.med,
-                  switchInCurve: KAnim.ease,
-                  transitionBuilder: (w, a) => FadeTransition(
-                    opacity: a,
-                    child: SlideTransition(
-                      position: Tween(
-                        begin: const Offset(0, .02),
-                        end: Offset.zero,
-                      ).animate(a),
-                      child: w,
-                    ),
-                  ),
-                  child: KeyedSubtree(
-                    key: ValueKey('$_tab-$_gen-${Api.tok.isEmpty}'),
-                    child: _screen(_tab),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final desktop = constraints.maxWidth >= 900;
+        final sideWide = constraints.maxWidth >= 1200;
+        final content = Column(
+          children: [
+            if (_tab == 0 && Api.tok.isNotEmpty) _header(c),
+            if (_tab == 0 && Api.tok.isNotEmpty) _banniereJeton(c),
+            const BandeauHorsLigne(),
+            Expanded(
+              child: AnimatedSwitcher(
+                duration: KAnim.med,
+                switchInCurve: KAnim.ease,
+                transitionBuilder: (w, a) => FadeTransition(
+                  opacity: a,
+                  child: SlideTransition(
+                    position: Tween(begin: const Offset(0, .02), end: Offset.zero).animate(a),
+                    child: w,
                   ),
                 ),
+                child: KeyedSubtree(
+                  key: ValueKey('$_tab-$_gen-${Api.tok.isEmpty}'),
+                  child: _screen(_tab),
+                ),
               ),
-            ],
+            ),
+          ],
+        );
+        return PopScope(
+          canPop: false,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop && _tab != 0) setState(() => _tab = 0);
+          },
+          child: Scaffold(
+            body: SafeArea(
+              bottom: false,
+              child: desktop
+                  ? Row(
+                      children: [
+                        _desktopNav(c, sideWide),
+                        Expanded(child: content),
+                      ],
+                    )
+                  : content,
+            ),
+            bottomNavigationBar: desktop
+                ? null
+                : ValueListenableBuilder<int>(
+                    valueListenable: Bus.avis,
+                    builder: (_, a, __) => ValueListenableBuilder<int>(
+                      valueListenable: Bus.msg,
+                      builder: (_, m, ___) => PillNav(
+                        sel: _tab,
+                        badge: a + m,
+                        onTab: (i) => setState(() => _tab = i),
+                        onFab: _openPlus,
+                      ),
+                    ),
+                  ),
           ),
-        ),
-        bottomNavigationBar: ValueListenableBuilder<int>(
-          valueListenable: Bus.avis,
-          builder: (_, a, __) => ValueListenableBuilder<int>(
-            valueListenable: Bus.msg,
-            builder: (_, m, ___) => PillNav(
-              sel: _tab,
-              badge: a + m,
-              onTab: (i) => setState(() => _tab = i),
-              onFab: _openPlus,
+        );
+      },
+    );
+  }
+
+  Widget _desktopNav(Palette c, bool wide) {
+    Widget item(int tab, IconData icon, String label) {
+      final selected = _tab == tab;
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: () => setState(() => _tab = tab),
+          child: Container(
+            height: 48,
+            padding: EdgeInsets.symmetric(horizontal: wide ? 14 : 0),
+            decoration: BoxDecoration(
+              color: selected ? c.accent.withValues(alpha: .12) : Colors.transparent,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Row(
+              mainAxisAlignment: wide ? MainAxisAlignment.start : MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 21, color: selected ? c.accent : c.muted),
+                if (wide) ...[
+                  const SizedBox(width: 12),
+                  Text(label, style: TextStyle(fontSize: 13, fontWeight: selected ? FontWeight.w800 : FontWeight.w600, color: selected ? c.accent : c.ink)),
+                ],
+              ],
             ),
           ),
         ),
+      );
+    }
+    return Container(
+      width: wide ? 230 : 76,
+      decoration: BoxDecoration(color: c.card, border: Border(right: BorderSide(color: c.line))),
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 20, 14, 18),
+            child: Row(mainAxisAlignment: wide ? MainAxisAlignment.start : MainAxisAlignment.center, children: [
+              Container(width: 42, height: 42, decoration: BoxDecoration(color: c.ink, borderRadius: BorderRadius.circular(14)), alignment: Alignment.center,
+                child: Text('K', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: c.bg))),
+              if (wide) ...[const SizedBox(width: 12), Text('KI DAS', style: T.title(c).copyWith(fontWeight: FontWeight.w900, letterSpacing: 1.2))]
+            ]),
+          ),
+          item(0, Icons.dashboard_rounded, 'Accueil'),
+          item(1, Icons.inbox_rounded, 'Boîte'),
+          item(3, Icons.smart_toy_rounded, 'Bot & règles'),
+          item(4, Icons.bar_chart_rounded, 'Statistiques'),
+          const SizedBox(height: 10),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: _openPlus,
+              child: Container(height: 46, decoration: BoxDecoration(color: c.accent, borderRadius: BorderRadius.circular(14)),
+                alignment: Alignment.center, child: wide ? Row(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(Icons.add, color: c.onAccent), const SizedBox(width: 8), Text('Nouvelle publication', style: TextStyle(color: c.onAccent, fontWeight: FontWeight.w800))]) : Icon(Icons.add, color: c.onAccent)),
+            ),
+          ),
+          const Spacer(),
+          item(99, Icons.more_horiz_rounded, 'Gestion'),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(10, 8, 10, 16),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: _openMenu,
+              child: Container(height: 46, decoration: BoxDecoration(border: Border.all(color: c.line), borderRadius: BorderRadius.circular(14)),
+                alignment: Alignment.center, child: wide ? Row(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(Icons.settings_outlined, color: c.ink), const SizedBox(width: 8), Text('Réglages et outils', style: T.strong(c))]) : Icon(Icons.settings_outlined, color: c.ink)),
+            ),
+          ),
+        ],
       ),
     );
   }
