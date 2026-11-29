@@ -1,0 +1,48 @@
+name: Windows - EXE et installateur
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'lib/**'
+      - 'assets/**'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - 'windows/**'
+      - 'installer/**'
+      - '.github/workflows/windows.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Générer le support Windows
+        run: flutter create --platforms=windows --project-name kidas_controle .
+      - name: Dépendances
+        run: flutter pub get
+      - name: Analyse
+        run: flutter analyze --no-pub --no-fatal-infos
+      - name: Build Windows
+        run: flutter build windows --release
+      - name: Installer Inno Setup
+        run: choco install innosetup --yes --no-progress
+      - name: Créer l'installateur
+        run: |
+          & 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe' installer\kidas-controle.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Archive portable
+        run: Compress-Archive -Path build\windows\x64\runner\Release\* -DestinationPath kidas-controle-windows-portable.zip -Force
+      - name: Publier les fichiers
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "windows-${{ github.run_number }}" kidas-controle-setup.exe kidas-controle-windows-portable.zip --title "KI DAS Contrôle Windows ${{ github.run_number }}" --notes "Installateur Windows et version portable."
