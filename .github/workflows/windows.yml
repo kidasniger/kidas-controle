@@ -61,6 +61,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "windows-${{ github.run_number }}" kidas-controle-setup.exe kidas-controle-windows-portable.zip --title "KI DAS Contrôle Windows ${{ github.run_number }}" --notes "Installateur Windows et version portable."
+          gh release create "windows-${{ github.run_number }}" installer/kidas-controle-setup.exe kidas-controle-windows-portable.zip --title "KI DAS Contrôle Windows ${{ github.run_number }}" --notes "Installateur Windows et version portable."
 
 # Relance après ajout du script d'installation.
