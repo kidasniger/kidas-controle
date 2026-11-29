@@ -17,6 +17,9 @@ class PublishDraft {
   static String media = '';
   static int whenMs = 0;
   static bool now = true;
+  static bool autoReply = false;
+  static String autoKeyword = '';
+  static String autoMessage = '';
 }
 
 /// Composer, comme sur la maquette : l'éditeur (texte + vignette du média
@@ -499,10 +502,15 @@ class _ComposerScreenState extends State<ComposerScreen> {
     final mediaP = PublishDraft.media;
     final when = PublishDraft.whenMs;
     final launch = PublishDraft.now;
+    final autoReply = PublishDraft.autoReply;
+    final autoKeyword = PublishDraft.autoKeyword.trim();
+    final autoMessage = PublishDraft.autoMessage.trim();
+    if (autoReply && (autoKeyword.isEmpty || autoMessage.isEmpty)) throw Exception('Le mot déclencheur et la réponse prédéfinie sont obligatoires.');
     if (text.isEmpty && mediaP.isEmpty) {
       throw Exception('Écris un texte ou choisis un média.');
     }
     final entry = <String, dynamic>{'message': text, 'status': 'pending'};
+    if (autoReply) entry['automatisation_publication'] = {'actif': true, 'mot': autoKeyword, 'message': autoMessage};
     var file = 'posts/queue.json';
     if (mediaP.isNotEmpty) {
       entry[kind(mediaP) == 'video' ? 'video_path' : 'image_path'] = mediaP;
@@ -534,6 +542,9 @@ class _ComposerScreenState extends State<ComposerScreen> {
     PublishDraft.media = '';
     PublishDraft.whenMs = 0;
     PublishDraft.now = true;
+    PublishDraft.autoReply = false;
+    PublishDraft.autoKeyword = '';
+    PublishDraft.autoMessage = '';
     if (!mounted) return;
     setState(() {});
     _loadQueue();
@@ -839,6 +850,23 @@ class _ComposerScreenState extends State<ComposerScreen> {
 
   /* ---------- options : média, programmation, audience ---------- */
 
+  void _feuilleAuto(Palette c) {
+    final mot = TextEditingController(text: PublishDraft.autoKeyword);
+    final rep = TextEditingController(text: PublishDraft.autoMessage);
+    var actif = PublishDraft.autoReply;
+    showModalBottomSheet<void>(context: context, isScrollControlled: true, backgroundColor: c.card,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setF) => SafeArea(child: Padding(
+        padding: EdgeInsets.fromLTRB(16,16,16,16+MediaQuery.of(ctx).viewInsets.bottom),
+        child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min,crossAxisAlignment: CrossAxisAlignment.stretch,children:[
+          Text('Réponse ciblée pour cette publication',style:T.title(c)),
+          const SizedBox(height:8), Text('Quand une personne commente le mot choisi, le bot envoie cette réponse puis laisse GLM poursuivre la conversation.',style:T.caption(c)),
+          KSwitchRow('Activer pour ce post',desc:'La règle sera liée au post après publication.',value:actif,job:(v) async=>setF(()=>actif=v)),
+          const SizedBox(height:12), TextField(controller:mot,decoration:const InputDecoration(labelText:'Mot déclencheur',hintText:'GUIDE')),
+          const SizedBox(height:10), TextField(controller:rep,minLines:2,maxLines:5,decoration:const InputDecoration(labelText:'Réponse prédéfinie')),
+          const SizedBox(height:12), ActionBtn('Enregistrer',height:44,job:() async {if(actif&&(mot.text.trim().isEmpty||rep.text.trim().isEmpty)){kToast(context,'Le mot et la réponse sont obligatoires.',bad:true);return;} PublishDraft.autoReply=actif;PublishDraft.autoKeyword=mot.text.trim();PublishDraft.autoMessage=rep.text.trim();Navigator.pop(ctx);if(mounted)setState((){});}),
+        ]))),));
+  }
+
   Widget _options(Palette c) {
     return KCard(
       pad: EdgeInsets.zero,
@@ -869,6 +897,9 @@ class _ComposerScreenState extends State<ComposerScreen> {
             PublishDraft.whenMs > 0 ? fdate(PublishDraft.whenMs) : 'Publier dès que possible',
             () => _feuilleProg(c),
           ),
+          Divider(height: 1, thickness: 1, color: c.line, indent: 54),
+          Divider(height: 1, thickness: 1, color: c.line, indent: 54),
+          _optRow(c, Icons.chat_bubble_outline, 'Réponse automatique ciblée', PublishDraft.autoReply ? 'Mot : ${PublishDraft.autoKeyword} · activée' : 'Déclencher une réponse par mot-clé', () => _feuilleAuto(c)),
           Divider(height: 1, thickness: 1, color: c.line, indent: 54),
           _optRow(c, Icons.public_rounded, 'Audience', 'Public · visible par tous', () {
             Fx.tick();
